@@ -327,6 +327,7 @@ dialog.charts { --edge: max(env(safe-area-inset-left, 0px), env(safe-area-inset-
 .fold .card { border: 0; box-shadow: none; padding: 0; background: transparent; }
 
 /* verb quiz: one asked form, verse tucked away, breakdown of the form */
+.nocaps { text-transform: none; letter-spacing: normal; }
 .qask { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; color: var(--muted); }
 .ctxfold { margin-top: .6rem; width: 100%; max-width: 34rem; text-align: left; } .ctxfold summary { cursor: pointer; font-size: .85rem; color: var(--accent); font-weight: 700; text-align: center; }
 
