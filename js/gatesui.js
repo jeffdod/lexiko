@@ -9,6 +9,7 @@ import { setSetting } from './know.js';
 import { gateOffer, acceptOffer, putOffOffer, ranking } from './gateoffer.js';
 import { typeName, typeHref, longName } from './typepage.js';
 import { TRICKLE_DAILY } from './parse.js';
+import { suggestCard } from './suggest.js';
 
 const rowName = (r) => { const x = ROWS.find((q) => q.key === r); return x ? x.name || x.title || r : r; };
 const chip = (on) => h(on ? 'span.chip.good' : 'span.chip', on ? 'Open' : 'Locked');
@@ -46,8 +47,10 @@ export function unlockSection() {
     h('div.row', h('button.btn.primary', { onclick: () => turnOn() }, 'Turn on verb parsing')));
   const rows = ROW_KEYS.filter((r) => gateOpen('row:' + r)).length;
   const row = (href, t, sub) => h('a.li', { href, style: { gap: '.7rem' } }, h('span.grow', h('b', t), h('div.muted.small', sub)), icon('chevR', 18));
+  const slot = h('div.stack'); suggestCard().then((c) => { if (c) slot.append(c); }).catch(() => {});          // fills in once the answer history has been read
   return h('div.stack',
     offerCard(),
+    slot,
     h('div.sec', 'Unlock verb forms'),
     h('p.muted.small', 'Present active is already on. Each type opens when lexiko offers it, or you can open it yourself here. Drills are optional practice, and passing one opens that type too.'),
     h('div.list',
