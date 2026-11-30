@@ -71,7 +71,7 @@ function start(view, r, miss) {
   function show(c) {
     const { i, g, form } = c.cell, opts = h('div.opts'), tail = h('div');
     const asks = c.reverse ? ['What is', form, '?'] : ['Which form is the', cellName(i, g)];
-    const card = h('div.qcard', h('div.qmeta', c.tries ? 'Try again' : 'Participle paradigm · ' + r.name), h('div.qask', asks[0]), h('div.qgreek', c.reverse ? { style: { fontSize: '1.5rem' }, lang: 'grc' } : { style: { fontSize: '1.5rem' } }, asks[1]), h('div.qask', c.reverse ? asks[2] : ['of ', h('span', { lang: 'grc' }, r.verb), '?']));
+    const card = h('div.qcard', h('div.qmeta', c.tries ? 'Try again' : 'Participle paradigm · ' + r.name), h('div.qask', asks[0]), h('div.qgreek', c.reverse ? { style: { fontSize: '1.5rem' }, lang: 'grc' } : { style: { fontSize: '1.5rem' } }, asks[1]), c.reverse ? h('div.qask', asks[2]) : h('div.qof', h('span', 'of'), h('span.qverb', { lang: 'grc' }, r.verb), h('span', '?')));
     c.options.forEach((o) => opts.append(h('button.opt', { onclick: (ev) => {
       const right = o.v === 'r'; [...opts.children].forEach((b, k) => { b.disabled = true; const isR = c.options[k].v === 'r'; b.classList.toggle('right', isR); if (b === ev.currentTarget && !isR) b.classList.add('wrong'); b.querySelector('.mark').textContent = isR ? '✓' : (b === ev.currentTarget ? '✗' : ''); });
       const btn = h('button.btn.primary.block', { onclick: () => after(c, right) }, 'Continue');
