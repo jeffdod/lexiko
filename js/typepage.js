@@ -28,7 +28,7 @@ export function typeName(key) {
 }
 /** The page of one kind. */
 export const typeHref = (key) => '#/parse/type/' + encodeURIComponent(key);
-const parseHref = (fam, k) => (fam === 'row' ? '#/parse/run/row/' + k : '#/parse/run/' + fam + '/' + k);
+export const parseHref = (fam, k) => (fam === 'row' ? '#/parse/run/row/' + k : '#/parse/run/' + fam + '/' + k);
 const fullHref = (fam, k) => (fam === 'row' ? '#/learn/charts/paradigm/' + k : fam === 'ptc' ? '#/learn/charts/participle/' + k : fam === 'inf' ? null : '#/learn/charts/' + FAMILY[fam].path + '/' + k);
 
 /** How the kind is built, in a sentence or two. */

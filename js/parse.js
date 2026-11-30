@@ -21,7 +21,7 @@ import { verbChoices } from './verbq.js';
 import { requiredStems } from './stems.js';
 import { currentGoal, goalWords, formOpen, gateOpen, skipsArticle, nominalState, NOM_CHECKINS } from './know.js';
 import { isLiquidVerb } from './families.js';
-import { gateKey } from './kinds.js';
+import { gateKey, gateKeyOfTag } from './kinds.js';
 import { unlockSection, renderKinds, renderRows, renderGates, renderHowto } from './gatesui.js';
 import { renderTypePage } from './typepage.js';
 import { store } from './store.js';
@@ -51,6 +51,13 @@ function ensureIndex() {
   }
 }
 /** The card that holds this form's progress: the variant already practiced the most (cards made before variants were merged), else the main one. */
+/** The kind (gate key, like 'row:aor2-act' or 'ptc:pres-act') of a form a card id names, or null when it has none (not a verb form, or unknown). */
+export function gateKeyOfCard(cardId) {
+  ensureIndex();
+  const id = keyMap.get(cardId); if (id == null) return null;
+  const sn = cardId.split(':')[2], f = D.forms[id], an = (f.an || []).find((a) => String(a.s) === sn) || (f.an || [])[0];
+  return an && /^V-/.test(an.m) ? gateKeyOfTag(an.m, an.s) : null;
+}
 const cardIdFor = (id) => {
   let best = parseId(D.forms[id]), bc = K.cards.get(best);
   for (const r of members.get(id) || []) { const k = parseId(D.forms[r]), c = K.cards.get(k); if (c && (!bc || c.reps > bc.reps)) { best = k; bc = c; } }
