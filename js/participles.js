@@ -52,7 +52,7 @@ export function renderPtcParadigm(view, key) {
     h('p.muted.small', h('b', 'Verb: '), lg(r.verb), L && L.brief ? ' · ' + L.brief + '. ' : '. ',
       'Stem ', lg(stemOf(r)), r.form ? ', formative ' : ', no formative', r.form ? lg(r.form) : null, ', morpheme ', lg(r.morph), ' (', MORPHEME_MEANING[r.morph].replace(/;.*/, ''), ').'),
     r.key === 'perf-act' ? h('p.muted.small', 'The perfect active is the irregular one: it has κως, κυια, κος in the nominative, and κοτος in the genitive.') : null,
-    h('div.row.wrap', h('a.btn.primary', { href: '#/learn/charts/participles/run/' + r.key }, 'Which kind is it?'), h('a.btn', { href: '#/parse/run/ptc/' + r.key }, 'Parse forms like this'),
+    h('div.row.wrap', h('a.btn.primary', { href: '#/learn/charts/participles/run/' + r.key }, 'Which kind is it?'), h('a.btn', { href: '#/learn/charts/participles/cells/' + r.key }, 'Drill the paradigm'), h('a.btn', { href: '#/parse/run/ptc/' + r.key }, 'Parse forms like this'),
       h('button.btn', { onclick: () => openCharts({ highlight: { kind: 'part', key: r.key } }) }, icon('table', 18), ' See it in the chart'))));
 }
 

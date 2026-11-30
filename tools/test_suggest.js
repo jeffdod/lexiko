@@ -22,10 +22,10 @@ let fails = 0; const ok = (c, m, x = '') => { console.log((c ? '  ok  ' : '  FAI
   });
   c = await card();
   ok(c && /missing lately/i.test(c.text) && /0 of 10 right/.test(c.text), 'ten misses of one kind: it is suggested', c && c.text);
-  ok(c && c.links.some((l) => l === '#/parse/run/row/' + key.slice(4)), 'its button opens a practice session of that kind', (c && c.links.join(' ')) + ' ' + key);
-  // 3) the practice link works
-  await p.goto(URL + '#/home'); await p.goto(URL + '#/parse/run/row/' + key.slice(4)); await p.waitForTimeout(800);
-  ok(/Parse|WHICH|Tense|verb/i.test(await p.evaluate(() => document.querySelector('#view').innerText)), 'the practice session opens');
+  ok(c && c.links.some((l) => l === '#/learn/charts/run/' + key.slice(4)), 'its button opens the quiz on that kind\'s paradigm', (c && c.links.join(' ')) + ' ' + key);
+  // 3) the paradigm quiz link works
+  await p.goto(URL + '#/home'); await p.goto(URL + '#/learn/charts/run/' + key.slice(4)); await p.waitForTimeout(800);
+  ok(await p.$('.qcard') !== null, 'the paradigm quiz opens');
   ok(errs.length === 0, 'no page errors', errs.join('|'));
   await b.close(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);
 })();

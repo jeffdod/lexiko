@@ -58,6 +58,16 @@ export function gateKeyOfCard(cardId) {
   const sn = cardId.split(':')[2], f = D.forms[id], an = (f.an || []).find((a) => String(a.s) === sn) || (f.an || [])[0];
   return an && /^V-/.test(an.m) ? gateKeyOfTag(an.m, an.s) : null;
 }
+/** For a participle card id: { kind: 'pres-act', cell: 'GPF' } (the case, number and gender in the morphology tag), or null. */
+export function ptcCellOfCard(cardId) {
+  ensureIndex();
+  const id = keyMap.get(cardId); if (id == null) return null;
+  const sn = cardId.split(':')[2], f = D.forms[id], an = (f.an || []).find((a) => String(a.s) === sn) || (f.an || [])[0];
+  const t = an ? (an.m || '').split('-') : [];
+  if (t[0] !== 'V' || !/P$/.test(t[1] || '') || !PTC_TAG.test(t[2] || '')) return null;
+  const key = gateKeyOfTag(an.m, an.s);
+  return key && key.startsWith('ptc:') ? { kind: key.slice(4), cell: t[2] } : null;
+}
 const cardIdFor = (id) => {
   let best = parseId(D.forms[id]), bc = K.cards.get(best);
   for (const r of members.get(id) || []) { const k = parseId(D.forms[r]), c = K.cards.get(k); if (c && (!bc || c.reps > bc.reps)) { best = k; bc = c; } }
