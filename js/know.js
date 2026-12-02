@@ -196,6 +196,26 @@ export async function rate(n, grade, kind = 'review', ms = 0) {
   return next;
 }
 
+/** A stuck word: studied, forgotten several times, and its memory strength is still low. These come back almost every day without settling. */
+export const STUCK_LAPSES = 4, STUCK_STABILITY = 5, ASIDE_DAYS = 14;
+export const isStuck = (c, now = clockNow()) => !!c && c.id.startsWith('w:') && (c.state === 'review' || c.state === 'relearning')
+  && (c.lapses || 0) >= STUCK_LAPSES && (c.stability || 0) < STUCK_STABILITY && !(c.aside > now);
+/** Set a word aside: its next review moves ASIDE_DAYS out and its history is kept. A word that was due today counts as done, so the day's "N of M due" stays whole.
+ *  Returns what undoAside needs. */
+export async function setAside(n, days = ASIDE_DAYS) {
+  const now = clockNow(), id = 'w:' + n, prev = K.cards.get(id); if (!prev) return null;
+  const snap = { before: { ...prev }, day: todayKey(), id, dueAdded: liveWord(prev) && noteDueDone('dw', id, prev) };
+  const until = now + days * 86400000;
+  await saveCard({ ...prev, due: until, aside: until });
+  await store.set('daily', K.daily);
+  return snap;
+}
+export async function undoAside(snap) {
+  if (!snap) return;
+  await saveCard(snap.before);
+  if (snap.dueAdded) { dropDueDone(snap.day, 'dw', snap.id); await store.set('daily', K.daily); }
+}
+
 /** Words that are still unsettled when a session ends (still learning or relearning) come back together, once, HOLD_MIN minutes later.
  *  A word already held once today (card.dfr is today) that is still unsettled comes back on the next study day instead.
  *  Returns { later, tomorrow, due } (counts, and the time the first group comes back). Practice sessions never call this. */

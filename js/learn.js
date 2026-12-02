@@ -5,7 +5,7 @@ import { K, passageStudy, waitNote, status, setting, setSetting, rate, undoRate,
 import * as F from './fsrs.js';
 import { partsGrid } from './partforms.js';
 import { paceNote } from './pace.js';
-import { holdToday, HOLD_MIN } from './know.js';
+import { holdToday, HOLD_MIN, isStuck, setAside, undoAside, ASIDE_DAYS } from './know.js';
 import { renderVerbsPage, renderVerbPage, verbsInProgress } from './verbs.js';
 import { goalDetailCard } from './home.js';
 import { missOutcome, snap, restore, MAX_MISSES, MIN_GAP } from './retry.js';
@@ -46,7 +46,7 @@ function partsBlock(L) {
 const POSNAME = { N: 'noun', V: 'verb', A: 'adjective', T: 'article', P: 'pronoun', R: 'pronoun', D: 'pronoun', X: 'pronoun', I: 'pronoun', F: 'pronoun', S: 'pronoun', C: 'pronoun', K: 'pronoun', Q: 'pronoun', ADV: 'adverb', CONJ: 'conjunction', PREP: 'preposition', PRT: 'particle', COND: 'conditional', INJ: 'interjection', HEB: 'Hebrew', ARAM: 'Aramaic' };
 
 /* ---------- context sentence ---------- */
-export function contextFor(n, scope) {
+export function contextFor(n, scope, nth = 0) {
   const occ = D.occ.get(n) || []; if (!occ.length) return null;
   let cand = occ.map(unpack);
   if (scope) {
@@ -62,7 +62,7 @@ export function contextFor(n, scope) {
   // prefer a compact verse (6–16 words) made mostly of words the learner already knows
   const score = (o) => { const len = o.toks.length; const known = [...senseNs(o.toks).ns].filter((s) => status(s) === 'known').length / len; return Math.abs(len - 11) * 0.12 - known * 2; };
   sample.sort((a, b) => score(a) - score(b));
-  const best = sample[0];
+  const best = sample[nth % sample.length];
   const el = h('div.qctx', { lang: 'grc' }, h('span.ref', D.bookByCode.get(best.code).name + ' ' + best.ch + ':' + best.vs));
   const ens = senseNs(best.toks).ns;
   best.toks.forEach((t, k) => {
@@ -155,6 +155,7 @@ function runSession(view, items, { title, scope, back, practice = false }) {
   async function undo() {
     const u = undoState; if (!u) return; undoState = null;
     if (u.rated) await undoRate();
+    if (u.aside) await undoAside(u.aside);
     Object.assign(stats, u.stats); u.item.seen = u.wasSeen; restore(u.item, u.rescue);
     const at = retryQ.indexOf(u.item); if (at >= 0) retryQ.splice(at, 1);
     const aq = queue.indexOf(u.item); if (aq >= 0) queue.splice(aq, 1);          // a missed card that was queued to come back
@@ -176,6 +177,13 @@ function runSession(view, items, { title, scope, back, practice = false }) {
     if (out === 'hold' && (queue.length || retryQ.length)) toast('Missed again. You’ll see this word again in about ' + HOLD_MIN + ' minutes.', 4000);
   }
 
+  async function putAside(item) {                         // a stuck word: its next review moves out; nothing is rated
+    const snapA = await setAside(item.n); if (!snapA) return;
+    undoState = { item, wasSeen: !!item.seen, stats: { ...stats }, rated: false, aside: snapA, rescue: snap(item) };
+    item.seen = true; touched.delete(item.n);
+    advance(); toast('Set aside for 2 weeks', 3000);
+  }
+
   function frame(item, inner) {
     const left = queue.length + 1;                       // words still to retry, this one included (a missed one stays in the count)
     const label = item.type === 'new' ? ['accent', 'New'] : item.type === 'probe' ? ['gold', 'Check-in'] : item.type === 'recent' ? ['', 'Refresher'] : item.type === 'practice' ? ['', 'Strengthen'] : item.type === 'preview' ? ['accent', 'Look ahead'] : ['', 'Review'];
@@ -186,7 +194,7 @@ function runSession(view, items, { title, scope, back, practice = false }) {
         h('span.chip' + (chip[0] ? '.' + chip[0] : ''), chip[1])),
       item.rescue ? h('div.rescue-note', 'You’ve missed this twice. Pick the meaning.') : null,
       practice ? practiceBanner(item.type === 'preview', item.type === 'recent') : null, inner,
-      undoState ? h('div.undorow', h('button.btn.ghost.sm', { onclick: undo }, '↩ Undo last answer (', h('span', { lang: 'grc' }, lexeme(undoState.item.n).head.split(',')[0]), ')')) : null));
+      undoState ? h('div.undorow', h('button.btn.ghost.sm', { onclick: undo }, (undoState.aside ? '↩ Undo set aside (' : '↩ Undo last answer ('), h('span', { lang: 'grc' }, lexeme(undoState.item.n).head.split(',')[0]), ')')) : null));
   }
 
   function show(item) {
@@ -197,7 +205,12 @@ function runSession(view, items, { title, scope, back, practice = false }) {
     const reveal = (extra) => {
       const card = getCard(item.n) || F.newCard('w:' + item.n);
       const pv = F.preview(card, clockNow(), setting('retention'));
-      const answer = [h('div.qgloss', L.brief), longDef(L), partsBlock(L), contextFor(L.n, scope)];
+      let ctx = contextFor(L.n, scope), pick = 0;
+      const stuck = !practice && isStuck(card) ? h('div.stucknote', h('b', 'Stuck word'), ' — you have seen ', h('span', { lang: 'grc' }, L.head.split(',')[0]), ' ' + card.reps + ' times and forgotten it ' + card.lapses + ' times, and it keeps coming back.',
+        h('div.row', ctx ? h('button.btn.sm', { onclick: () => { const nx = contextFor(L.n, scope, ++pick); if (nx) { ctx.replaceWith(nx); ctx = nx; } } }, 'Show another verse') : null,
+          h('button.btn.sm', { onclick: () => putAside(item) }, 'Set aside for 2 weeks')),
+        h('div.small.muted', 'Set aside: it is not asked for ' + ASIDE_DAYS / 7 + ' weeks, then it returns with its history kept.')) : null;
+      const answer = [h('div.qgloss', L.brief), longDef(L), stuck, partsBlock(L), ctx];
       const grades = h('div.grades' + (practice ? '.two' : ''),
         (practice ? [[1, 'Again'], [3, 'Got it']] : [[1, 'Again'], [2, 'Hard'], [3, 'Good'], [4, 'Easy']]).map(([g, name]) => h('button.g' + g, { onclick: () => grade(item, g) }, name, practice ? null : h('small', fmtInterval(pv[g])))));
       return { answer, grades };

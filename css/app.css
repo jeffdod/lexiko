@@ -90,7 +90,7 @@ button { font: inherit; color: inherit; }
 .card h2, .card h3 { margin-bottom: .35rem; }
 .pagehead { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; }
 .pagehead h1 { margin: 0; flex: 1; }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: .55rem 1.1rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; text-decoration: none; user-select: none; -webkit-user-select: none; transition: transform .06s, background .15s; }
+.btn { text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: .55rem 1.1rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; text-decoration: none; user-select: none; -webkit-user-select: none; transition: transform .06s, background .15s; }
 .btn:hover { background: var(--surface-2); } .btn:active { transform: scale(.98); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; } .btn.primary:hover { filter: brightness(1.07); background: var(--accent); }
 .btn.ghost { background: transparent; border-color: transparent; } .btn.ghost:hover { background: var(--surface-2); }
@@ -609,3 +609,9 @@ dialog.opts h2 { margin-top: 0; }
 /* Verse of the day (Home): the Greek line never hyphenates, so a word is never split across lines */
 .votd-text { font-family: var(--greek); font-size: 1.2rem; line-height: 1.7; hyphens: none; -webkit-hyphens: none; }
 .startbox { gap: .45rem; } .startmore { text-align: center; }
+
+/* a stuck word on the answer side of a card, and the check-in note in Settings */
+.stucknote, .tipnote { text-align: left; margin: .7rem 0; padding: .7rem .9rem; border-radius: var(--r); background: var(--gold-soft, #f3e6c8); color: var(--ink); line-height: 1.45; }
+.stucknote .row { display: flex; gap: .5rem; margin-top: .6rem; } .stucknote .row .btn { flex: 1; }
+.stucknote .small, .tipnote .small { margin-top: .4rem; }
+.tipnote .btn { margin-top: .5rem; }

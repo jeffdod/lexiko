@@ -4,7 +4,8 @@ import { K } from './know.js';
 import { store } from './store.js';
 import { ranking, gateOffer } from './gateoffer.js';
 import { gateKeyOfCard } from './parse.js';
-import { FAMILY } from './kinds.js';
+import { FAMILY, paradigmDrill } from './kinds.js';
+export { paradigmDrill };
 import { typeName } from './typepage.js';
 import { h } from './util.js';
 
@@ -30,11 +31,6 @@ export async function weakKind() {
   const list = [...by].map(([key, a]) => ({ key, ...a })).filter((x) => x.of >= WEAK_MIN && x.right / x.of < WEAK_MAX_ACC).sort((a, b) => a.right / a.of - b.right / b.of || b.of - a.of);
   return list[0] || null;
 }
-/** The quiz on the paradigm itself for a kind: the participle paradigm drill, the chart drill of an indicative row, or the kind's "Which kind is it?" drill. */
-export function paradigmDrill(key) {
-  const [fam, k] = key.split(':');
-  return fam === 'ptc' ? '#/learn/charts/participles/cells/' + k : fam === 'row' ? '#/learn/charts/run/' + k : fam === 'inf' ? '#/learn/charts/infinitives/run' : '#/learn/charts/' + FAMILY[fam].path + '/run/' + k;
-}
 const row = (label, title, sub, href, btn) => h('div.stack', h('div.sec', label),
   h('div.row.between', { style: { gap: '.7rem' } }, h('span.grow', h('b', title), h('div.muted.small', sub)), h('a.btn.sm', { href }, btn)));
 /** The card (a promise of it: it fills in when the answer history has been read), or null when there is nothing to suggest. */
@@ -42,6 +38,6 @@ export async function suggestCard() {
   const next = unlockNext(), weak = await weakKind(); if (!next && !weak) return null;
   const rows = [];
   if (next) rows.push(row('To unlock next', cap(typeName(next.key)), next.w.toLocaleString('en-US') + ' times in the text, among your verbs', next.href, 'Drill it'));
-  if (weak) rows.push(row('Missing lately', cap(typeName(weak.key)), weak.right + ' of ' + weak.of + ' right in your recent answers', paradigmDrill(weak.key), 'Drill it'));
+  if (weak && paradigmDrill(weak.key)) rows.push(row('Missing lately', cap(typeName(weak.key)), weak.right + ' of ' + weak.of + ' right in your recent answers', paradigmDrill(weak.key), 'Drill it'));
   return h('div.card.stack', h('h2', 'Suggested practice'), ...rows);
 }
