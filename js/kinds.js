@@ -38,6 +38,12 @@ export const FAMILIES = [
   { id: 'imp', name: 'Imperative', kinds: IMP, path: 'imperative', study: '#/learn/charts/imperative' },
 ];
 export const FAMILY = Object.fromEntries(FAMILIES.map((f) => [f.id, f]));
+
+/** The quiz on the paradigm itself for a gate key: the participle paradigm drill, the chart drill of an indicative row, or the kind's "Which kind is it?" drill. null when a kind has none. */
+export function paradigmDrill(key) {
+  const [fam, k] = (key || '').split(':');
+  return fam === 'ptc' ? '#/learn/charts/participles/cells/' + k : fam === 'row' ? '#/learn/charts/run/' + k : fam === 'inf' ? '#/learn/charts/infinitives/run' : FAMILY[fam] ? '#/learn/charts/' + FAMILY[fam].path + '/run/' + k : null;
+}
 export const kindName = (fam, key) => { const r = FAMILY[fam].kinds.find((k) => k.key === key); return r ? r.name : key; };
 /** The indicative rows of the master chart (the rest of the chart besides present active). */
 export const ROW_KEYS = Object.keys(ROW_LEVEL);

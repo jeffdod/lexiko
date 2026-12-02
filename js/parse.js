@@ -21,9 +21,9 @@ import { verbChoices } from './verbq.js';
 import { requiredStems } from './stems.js';
 import { currentGoal, goalWords, formOpen, gateOpen, skipsArticle, nominalState, NOM_CHECKINS } from './know.js';
 import { isLiquidVerb } from './families.js';
-import { gateKey, gateKeyOfTag } from './kinds.js';
+import { gateKey, gateKeyOfTag, paradigmDrill } from './kinds.js';
 import { unlockSection, renderKinds, renderRows, renderGates, renderHowto } from './gatesui.js';
-import { renderTypePage } from './typepage.js';
+import { renderTypePage, typeName } from './typepage.js';
 import { store } from './store.js';
 import { renderClues } from './cluehunt.js';
 import { renderBuild } from './buildform.js';
@@ -67,6 +67,27 @@ export function ptcCellOfCard(cardId) {
   if (t[0] !== 'V' || !/P$/.test(t[1] || '') || !PTC_TAG.test(t[2] || '')) return null;
   const key = gateKeyOfTag(an.m, an.s);
   return key && key.startsWith('ptc:') ? { kind: key.slice(4), cell: t[2] } : null;
+}
+/** How often this exact form has been asked and missed (from the answer log): shown once it has been missed 3 times, with a drill on its paradigm. */
+export async function missLines(cardId, it, res) {
+  const out = [];
+  const { asked, missed } = formMisses(await store.allLog(), cardId);
+  if (missed >= MISS_NOTE_AT) {
+    const key = gateKeyOfCard(cardId), href = key && paradigmDrill(key);
+    out.push(h('div.stack', h('div.small.muted', 'You have missed this form ' + missed + ' of the ' + asked + ' times it was asked.'), href ? h('a.btn', { href }, 'Drill the ' + typeName(key) + ' forms') : null));
+  }
+  const L = D.lexByN.get(it.strongs), vo = res.perSlot.voice;
+  if (vo && !vo.ok && L && /μαι$/.test(L.head.split(',')[0].trim()))
+    out.push(h('div.stack', h('b', 'Active meaning, middle or passive form'), h('div', h('span', { lang: 'grc' }, L.head.split(',')[0]), ' (“' + L.short + '”) is listed with a -μαι ending. A verb like this has middle or passive forms but an active meaning.')));
+  return out;
+}
+
+
+/** How many times this form was asked, and how many of those it was missed (a logged answer with any wrong part). */
+export const MISS_NOTE_AT = 3;
+export function formMisses(log, cardId) {
+  let asked = 0, missed = 0; for (const e of log) if (e.k === 'parse' && e.id === cardId) { asked++; if (e.w) missed++; }
+  return { asked, missed };
 }
 const cardIdFor = (id) => {
   let best = parseId(D.forms[id]), bc = K.cards.get(best);
@@ -483,6 +504,7 @@ function runSession(view, queue, { title, scope, restart, practice = false, back
     let held = false;
     if (!res.full && c.retry && !c.rescue) { if (heldAgain()) held = true; else retryQ.push({ ...c, rescue: 'twice' }); }          // missed again on the retry: its next appearance is the easier question, unless too few forms are left to leave a gap
     const L = D.lexByN.get(it.strongs), best = res.best;
+    const help = !res.full && first ? await missLines(cardIdFor(c.id), it, res) : [];
         const others = it.valid.filter((v) => v !== best);
     const soft = Object.entries(res.perSlot).filter(([, v]) => v.soft);
     const head = res.full ? ['ok', 'Correct'] : res.wrong.length === 1 && res.total >= 3 ? ['mid', 'Almost — one part off'] : ['bad', 'Not quite'];
@@ -499,6 +521,7 @@ function runSession(view, queue, { title, scope, restart, practice = false, back
       others.length ? h('div.small.muted', 'Also valid: ' + others.map((o) => describe(o) + ' (' + o.code + ')').join(' · ')) : null,
       h('div.pslots', chips),
       mpNote ? h('div.small.muted', mpNote) : soft.length ? h('div.small.muted', 'Accepted: the Robinson–Pierpont code marks this as ' + labelOf('voice', best.slots.voice).toLowerCase() + ' — a middle/passive form that may be read either way.') : null,
+      ...help,
       whyWrong(it, res),
       held ? h('div.small', 'Missed again. That’s enough for now, so you’ll see this form again later.') : null,
       chartLink(it, best.d));

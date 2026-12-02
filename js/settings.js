@@ -6,6 +6,7 @@ import { paceOptions } from './pace.js';
 import { store, requestPersistence, makeBackup, importBackup, validateBackup, ENC_FORMAT, canLock, lockBackup, unlockBackup } from './store.js';
 import { h, clear, toast, icon, pct, fold, fmt, backHead } from './util.js';
 import { renderDev } from './timetravel.js';
+import { recentCheckins, checkinsHigh } from './checkins.js';
 import { runBackup, autoSupported, autoState, chooseFolder, stopAuto, allowAuto, folderName, writeAuto, AUTO_FILE } from './backup.js';
 
 export const LEVELS = [null, 1000, 500, 250, 100, 50, 30, 20, 10, 5];
@@ -86,7 +87,7 @@ export function renderSettings(view, params = []) {
     const card = h('div.card.stack'), draw = (open) => {
       clear(card).append(h('div.row.between', h('div', h('h2', 'Your level'), h('div.muted.small', { id: 'lvl-line', style: { marginTop: '.2rem' } }, levelLine())),
         h('button.btn.ghost.sm', { 'aria-expanded': open, onclick: () => draw(!open) }, open ? 'Done' : 'Change ›')));
-      if (open) card.append(h('p.muted.small', 'I already know every word that occurs at least this many times. lexiko will still spot-check some of them now and then.'), levelPicker(() => { card.querySelector('#lvl-line').textContent = levelLine(); }));
+      if (open) card.append(h('p.muted.small', 'I already know every word that occurs at least this many times. lexiko will still run check-ins on some of them now and then.'), levelPicker(() => { card.querySelector('#lvl-line').textContent = levelLine(); }));
     };
     draw(false); return card;
   };
@@ -103,6 +104,11 @@ export function renderSettings(view, params = []) {
   };
   const writeNow = async () => { const ok = await writeAuto(true); if (ok) { toast('Backed up to your folder'); const el = document.querySelector('#bk-last'); if (el) el.textContent = 'Last backup: ' + new Date(K.settings.lastBackup).toLocaleString(); } };
   drawAuto();
+  const checkinNote = h('div');                          // filled in once the answer log is read: offers fewer check-ins when nearly all of the last 100 were right
+  store.allLog().then((log) => {
+    const r = recentCheckins(log); if (!(setting('probeRate') > 0.06 && checkinsHigh(r))) return;
+    checkinNote.append(h('div.tipnote', h('b', 'Right ' + r.ok + ' of your last ' + r.n + '.'), ' You could ask for fewer.', h('div', h('button.btn.sm', { onclick: async () => { await setSetting('probeRate', 0.06); renderSettings(view); } }, 'Switch to Light'))));
+  });
   const parseNoteEl = h('div.muted.small');
   const parseNote = async () => { const st = await getParseStats(); parseNoteEl.textContent = setting('parseMode') === 'auto' ? 'Automatic: verbs ' + (st.mode.verb || 'guided') + ', nouns, adjectives & pronouns ' + (st.mode.other || 'guided') + '.' : ''; };
   parseNote();
@@ -133,8 +139,8 @@ export function renderSettings(view, params = []) {
       h('div.row.between', h('b', 'New forms per day'), h('select', { 'aria-label': 'New forms per day', onchange: (e) => setSetting('parseNewPerDay', +e.target.value) }, [5, 10, 15, 20, 30].map((n) => h('option', { value: n, selected: n === setting('parseNewPerDay') }, n)))),
       ...paceOptions('parse', 'forms', () => renderSettings(view))),
     fold('Advanced',
-      h('div.row.between', h('div', h('b', 'Spot-checks'), h('div.muted.small', 'How often words you’ve said you know are mixed into sessions to check them.')),
-        seg([[0, 'Off'], [0.06, 'Light'], [0.12, 'Normal'], [0.2, 'More']], setting('probeRate'), (v) => setSetting('probeRate', v))),
+      h('div.row.between', h('div', h('b', 'Check-ins'), h('div.muted.small', 'How often words you’ve said you know are mixed into sessions to check them.')),
+        seg([[0, 'Off'], [0.06, 'Light'], [0.12, 'Normal'], [0.2, 'More']], setting('probeRate'), (v) => setSetting('probeRate', v))), checkinNote,
       h('div.row.between', h('div', h('b', 'Memory target'), h('div.muted.small', 'Higher = more reviews, fewer forgotten words.')),
         seg([[0.85, '85%'], [0.9, '90%'], [0.95, '95%']], setting('retention'), (v) => setSetting('retention', v)))),
     standalone ? null : h('div.card.stack', h('h2', 'Install'), installBtn,
