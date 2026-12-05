@@ -54,6 +54,16 @@ process.on('unhandledRejection', (e) => { console.log('UNHANDLED', e && e.messag
   ok(ml.three.length === 1 && /missed this form 3 of the 3 times it was asked\./.test(ml.three[0]) && /#\/learn\/charts\/run\/aor2-act/.test(ml.three[0]) && /Drill the .* forms/.test(ml.three[0]), 'three misses: the count and a drill on its paradigm', ml.three[0].slice(0, 200));
   ok(ml.v1.length === 1 && /Active meaning, middle or passive form/.test(ml.v1[0]) && /-μαι ending/.test(ml.v1[0]), 'a voice miss on a -μαι verb: the active-meaning note', ml.dep);
   ok(ml.v2.length === 0 && ml.v3.length === 0, 'no such note for a verb without -μαι, or when voice was right');
+  // 5) a failure while showing an answer never strands the learner
+  await p.evaluate(async () => { const k = await import('./js/know.js'); await k.setSetting('parseMode', 'quick'); await k.setGate('verbs', true); });
+  await p.goto(URL + '#/home'); await p.goto(URL + '#/parse/run/mix/noun'); await p.reload(); await p.waitForSelector('.srow');
+  await p.evaluate(async () => { const m = await import('./js/know.js'); m.K.cards.clear(); });
+  await p.evaluate(async () => { const s = await import('./js/store.js'); const orig = s.store.set; s.store.set = async (k, v) => { if (k === 'daily') throw new Error('disk full'); return orig.call(s.store, k, v); }; });
+  for (const row of await p.locator('.srow').all()) await row.locator('button').first().click();
+  await p.click('button.primary.block:has-text("Check")'); await p.waitForSelector('.fb', { timeout: 5000 }).catch(() => {});
+  const fbText = (await p.locator('.fb').first().textContent().catch(() => '')) || '';
+  ok(/Something went wrong showing this answer\.disk full/.test(fbText.replace(/\s+/g, '')) || /Something went wrong/.test(fbText), 'a failure while recording the answer shows a message', fbText.slice(0, 80));
+  const cont = p.locator('#view .btn.primary').first(); ok(await cont.count() === 1, 'and a Continue button'); 
   // 4) the check-in note in Settings
   await p.evaluate(async () => { const k = await import('./js/know.js'), s = await import('./js/store.js'); await k.setSetting('probeRate', 0.2);
     const rows = Array.from({ length: 100 }, (_, i) => ({ t: Date.now() - (200 - i) * 1000, id: 'w:' + (3000 + i), g: i < 2 ? 1 : 4, k: 'probe', ms: 3000 })); await s.store.addLog(rows); });
