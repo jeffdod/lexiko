@@ -488,7 +488,17 @@ function runSession(view, queue, { title, scope, restart, practice = false, back
     : it.group === 'N' && (d.pos === 'N' || d.pos === 'A') && d.slots.case && d.slots.number ? h('button.btn.sm', { onclick: () => openCharts({ tab: 'nouns', highlight: { case: d.slots.case, number: d.slots.number } }) }, icon('table', 18), 'Noun chart') : null);
 
   /* feedback shared by both modes */
-  async function feedback(c, it, res, { ms, aided, mode }) {
+  /** Whatever goes wrong while the answer is being recorded or shown, the learner is never left without a way on: the message is shown with a Continue button. */
+  async function feedback(c, it, res, opts) {
+    try { await showFeedback(c, it, res, opts); }
+    catch (err) {
+      console.error(err);
+      const go = h('button.btn.primary.block', { onclick: advance }, queue.length || retryQ.length ? 'Continue' : 'Finish');
+      (view.querySelector('.qwrap') || view).append(h('div.fb.bad', h('b', 'Something went wrong showing this answer.'), h('div.small.muted', String((err && err.message) || err).slice(0, 160))), go);
+      go.focus({ preventScroll: true });
+    }
+  }
+  async function showFeedback(c, it, res, { ms, aided, mode }) {
     stop();
     const first = !c.retry;
     const grade = gradeOf(res, { ms, aided });
@@ -504,7 +514,7 @@ function runSession(view, queue, { title, scope, restart, practice = false, back
     let held = false;
     if (!res.full && c.retry && !c.rescue) { if (heldAgain()) held = true; else retryQ.push({ ...c, rescue: 'twice' }); }          // missed again on the retry: its next appearance is the easier question, unless too few forms are left to leave a gap
     const L = D.lexByN.get(it.strongs), best = res.best;
-    const help = !res.full && first ? await missLines(cardIdFor(c.id), it, res) : [];
+    const help = !res.full && first ? await missLines(cardIdFor(c.id), it, res).catch(() => []) : [];
         const others = it.valid.filter((v) => v !== best);
     const soft = Object.entries(res.perSlot).filter(([, v]) => v.soft);
     const head = res.full ? ['ok', 'Correct'] : res.wrong.length === 1 && res.total >= 3 ? ['mid', 'Almost — one part off'] : ['bad', 'Not quite'];
