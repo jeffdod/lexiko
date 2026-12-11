@@ -188,7 +188,7 @@ function runSession(view, items, { title, scope, back, practice = false }) {
     const left = queue.length + 1;                       // words still to retry, this one included (a missed one stays in the count)
     const label = item.type === 'new' ? ['accent', 'New'] : item.type === 'probe' ? ['gold', 'Check-in'] : item.type === 'recent' ? ['', 'Refresher'] : item.type === 'practice' ? ['', 'Strengthen'] : item.type === 'preview' ? ['accent', 'Look ahead'] : ['', 'Review'];
     const chip = item.rescue ? ['gold', 'One more try'] : stats.round ? ['gold', 'Retry'] : [label[0], label[1]];
-        clear(view).append(h('div.qwrap',
+        clear(view).append(h('div.qwrap', practice ? {} : { dataset: { saves: '1' } },
       h('div.qtop', h('button.btn.ghost.icon.sm', { 'aria-label': 'End session', onclick: () => { if (confirm('End this session? Your answers so far are saved.')) finish(); } }, icon('close', 20)),
         h('div.bar.accent.grow', h('i', { style: { width: (100 * (stats.round ? Math.max(0, stats.R - left) / stats.R : stats.shown / total)) + '%' } })), h('span.qcount', { 'aria-label': stats.round ? left + (left === 1 ? ' word' : ' words') + ' left to retry' : 'Item ' + stats.shown + ' of ' + total }, stats.round ? left + ' left' : stats.shown + ' / ' + total), chartsButton(),
         h('span.chip' + (chip[0] ? '.' + chip[0] : ''), chip[1])),

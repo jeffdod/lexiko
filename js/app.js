@@ -14,7 +14,7 @@ import { renderReference } from './reference.js';
 import { renderSearch } from './search.js';
 import { renderHelp } from './help.js';
 import { renderSettings, applyTheme } from './settings.js';
-import { h, clear, icon, noteRoute, NOT_RESUMABLE, enterTab, takeForgotten } from './util.js';
+import { h, clear, icon, noteRoute, NOT_RESUMABLE, enterTab, takeForgotten, QUIZ } from './util.js';
 import { travelBar } from './timetravel.js';
 import { clockNow } from './clock.js';
 import { startAutoBackup } from './backup.js';
@@ -28,11 +28,24 @@ let cleanup = null;
 
 const lastIn = {};          // the last screen you were on in each tab, so a tab opens where you left it (for this visit only)
 const tabRoot = (id) => '#/' + id;
+/** A quiz question is on screen (not its finish screen): every quiz screen wraps its question in .qwrap. */
+const quizInProgress = () => QUIZ.test(location.hash) && !!view.querySelector('.qwrap');
+/** A stray tap on a tab must not throw a quiz away: ask first. Keep going is the default and Escape. */
+function askLeave(leave) {
+  const saves = !!view.querySelector('.qwrap[data-saves]');
+  const dlg = h('dialog.sheet', { 'aria-label': 'Leave this quiz?' }, h('h2', 'Leave this quiz?'),
+    h('p', 'You are partway through' + (saves ? '. Your answers so far are saved.' : ' this quiz.')),
+    h('div.stack', h('button.btn.primary.block', { onclick: () => dlg.close() }, 'Keep going'), h('button.btn.block', { onclick: () => { dlg.close(); leave(); } }, 'Leave quiz')));
+  dlg.addEventListener('close', () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+}
 function buildNav() {
   clear(navEl).append(...TABS.map(([id, label, ic]) => h('a', { href: tabRoot(id), dataset: { tab: id },
-    onclick: (e) => { e.preventDefault(); const here = navEl.querySelector('a[aria-current]'), to = takeForgotten(id) || (here && here.dataset.tab === id) ? tabRoot(id) : (lastIn[id] || tabRoot(id));
-      if (id !== 'read' && to !== tabRoot(id) && to !== location.hash) enterTab(tabRoot(id));          // reopening a deeper screen: its back arrow goes to the tab's own first screen (Read has no first screen of its own)
-      location.hash = to; } }, icon(ic, 24), label)));
+    onclick: (e) => { e.preventDefault(); if (quizInProgress()) { askLeave(() => goTab(id)); return; } goTab(id); } }, icon(ic, 24), label)));
+}
+function goTab(id) {
+  const here = navEl.querySelector('a[aria-current]'), to = takeForgotten(id) || (here && here.dataset.tab === id) ? tabRoot(id) : (lastIn[id] || tabRoot(id));
+  if (id !== 'read' && to !== tabRoot(id) && to !== location.hash) enterTab(tabRoot(id));          // reopening a deeper screen: its back arrow goes to the tab's own first screen (Read has no first screen of its own)
+  location.hash = to;
 }
 /** The badge on the Study tab: how many words and forms today's session holds (the two Study tile numbers added), or nothing at all. */
 function updateBadge() {
