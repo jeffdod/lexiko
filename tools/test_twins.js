@@ -1,0 +1,28 @@
+// Masculine and neuter twins in the genitive and dative: node tools/test_twins.js (server on :8123)
+const { chromium } = require('playwright');
+const URL = 'http://localhost:8123/lexiko/';
+let fails = 0; const ok = (c, m, x = '') => { console.log((c ? '  ok  ' : '  FAIL ') + m + (x ? ' ' + x : '')); if (!c) fails++; };
+(async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext()).newPage(); const errs = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(URL); await p.waitForSelector('#nav a[data-tab]', { timeout: 60000 });
+  const r = await p.evaluate(async () => {
+    const pm = await import('./js/parse-model.js'), d = await import('./js/data.js'), F = d.D.forms, { members } = pm.groupForms(F);
+    const plain = (s) => s.replace(/­/g, '').normalize('NFC');
+    const find = (w) => { for (const [, ids] of members) if (plain(F[ids[0]].w) === w) return pm.buildItem(pm.mergeForms(F, ids)); };
+    const it = find('πιστευόντων'), codes = it.valid.map((v) => v.code);
+    const ans = (g) => ({ case: 'G', number: 'P', gender: g, tense: 'P', voice: 'A', mood: 'P' });
+    const neut = pm.check(it, ans('N')), masc = pm.check(it, ans('M')), fem = pm.check(it, ans('F'));
+    // every other cell is left alone: the nominative singular, the feminine, the nouns
+    let wrongTwins = 0, twins = 0, total = 0;
+    for (const [, ids] of members) { const x = pm.buildItem(pm.mergeForms(F, ids)); if (!x) continue; total++; for (const v of x.valid) if (v.twin) { twins++; if (!/^(V-\d?[A-Z]{2}P-|A-)[GD][SP][MN]/.test(v.code)) wrongTwins++; } }
+    return { codes, neut: neut.full, masc: masc.full, fem: fem.full, twin: pm.twinCode('V-PAP-GPM'), twin2: pm.twinCode('A-DSN-C'), none: [pm.twinCode('V-PAP-NSM'), pm.twinCode('V-PAP-GPF'), pm.twinCode('N-GPM'), pm.twinCode('V-PAI-3S'), pm.twinCode('A-NSM')], wrongTwins, twins, total };
+  });
+  ok(r.codes.includes('V-PAP-GPM') && r.codes.includes('V-PAP-GPN'), 'πιστευόντων accepts masculine and neuter', r.codes.join(' '));
+  ok(r.neut && r.masc && !r.fem, 'a neuter answer is fully right, masculine too, feminine is not');
+  ok(r.twin === 'V-PAP-GPN' && r.twin2 === 'A-DSM-C', 'twins keep the rest of the code', r.twin + ' ' + r.twin2);
+  ok(r.none.every((x) => x === null), 'no twin where the forms differ (nominative, feminine, nouns, finite verbs)', JSON.stringify(r.none));
+  ok(r.twins > 400 && r.wrongTwins === 0, 'twins are added across the data, only in those cells', r.twins + ' of ' + r.total + ' forms');
+  ok(errs.length === 0, 'no page errors', errs.join('|'));
+  await b.close(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);
+})();

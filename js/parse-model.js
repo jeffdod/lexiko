@@ -121,7 +121,19 @@ export function buildItem(form) {
     if (groupOf(d) !== group) continue;
     valid.push({ code: a.m, d, slots: d.slots, keys: keySlots(d) });
   }
+  for (const v of [...valid]) {                                   // the text tags only the readings it happens to contain: add the twin the spelling allows
+    const code = twinCode(v.code); if (!code || valid.some((x) => x.code === code)) continue;
+    const d = decode(code); if (!d || groupOf(d) !== group) continue;
+    valid.push({ code, d, slots: d.slots, keys: keySlots(d), twin: true });
+  }
   return { form, strongs: first.s, group, valid, kind: d0.pos === 'V' ? 'verb' : 'nominal' };
+}
+
+/** A participle or an adjective is spelled the same in the masculine and the neuter in the genitive and dative, singular and plural (λυόντων, ἀγαθοῦ).
+ *  The text tags only the gender it contains, so this gives the other reading's code (V-PAP-GPM -> V-PAP-GPN), or null where the two differ. */
+const TWIN = /^(V-\d?[A-Z]{2}P-|A-)([GD][SP])([MN])(-.*)?$/;
+export function twinCode(code) {
+  const m = TWIN.exec(code || ''); return m ? m[1] + m[2] + (m[3] === 'M' ? 'N' : 'M') + (m[4] || '') : null;
 }
 
 /** Tenses whose middle and passive forms are spelled exactly alike: present, imperfect, perfect, pluperfect. (Future and aorist differ.) */
