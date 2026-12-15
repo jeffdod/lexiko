@@ -2,7 +2,7 @@
 // Slots are always asked in a fixed order. Verbs: tense → voice → mood → person → number
 // (infinitive stops after mood; participles continue with case → number → gender).
 // Everything else: case → number → gender (personal/reflexive/possessive pronouns add person first).
-import { notParsed } from './data.js';
+import { notParsed, lexeme } from './data.js';
 import { decode, CASE, NUM, GEN, TENSE, MOOD } from './morph.js';
 
 export const SLOT_TITLE = { verb: 'Verb', tense: 'Tense', voice: 'Voice', mood: 'Mood', person: 'Person', number: 'Number', case: 'Case', gender: 'Gender', possessorNumber: 'Possessor number' };
@@ -125,6 +125,15 @@ export function buildItem(form) {
     const code = twinCode(v.code); if (!code || valid.some((x) => x.code === code)) continue;
     const d = decode(code); if (!d || groupOf(d) !== group) continue;
     valid.push({ code, d, slots: d.slots, keys: keySlots(d), twin: true });
+  }
+  const head = (lexeme(first.s) || {}).head || '';
+  if (/μαι$/.test(head.normalize('NFC'))) {                     // a middle-only verb: the text tags its middle or passive forms plain, a grammar calls them deponent
+    for (const v of [...valid]) {
+      const m = /^(V-\d?[PIFARL])([MP])([IOSMN]-.*)$/.exec(v.code); if (!m) continue;
+      const code = m[1] + (m[2] === 'M' ? 'D' : 'O') + m[3]; if (valid.some((x) => x.code === code)) continue;
+      const d = decode(code); if (!d) continue;
+      valid.push({ code, d, slots: d.slots, keys: keySlots(d), twin: true });
+    }
   }
   return { form, strongs: first.s, group, valid, kind: d0.pos === 'V' ? 'verb' : 'nominal' };
 }

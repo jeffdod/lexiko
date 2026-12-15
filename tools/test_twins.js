@@ -13,16 +13,22 @@ let fails = 0; const ok = (c, m, x = '') => { console.log((c ? '  ok  ' : '  FAI
     const it = find('πιστευόντων'), codes = it.valid.map((v) => v.code);
     const ans = (g) => ({ case: 'G', number: 'P', gender: g, tense: 'P', voice: 'A', mood: 'P' });
     const neut = pm.check(it, ans('N')), masc = pm.check(it, ans('M')), fem = pm.check(it, ans('F'));
+    const dep = find('ἤρξατο'), dc = dep.valid.map((v) => v.code), da = (v) => ({ tense: 'A', voice: v, mood: 'I', person: '3', number: 'S' });
+    const depM = pm.check(dep, da('M')).full, depD = pm.check(dep, da('D')).full, depP = pm.check(dep, da('P')).full, depA = pm.check(dep, da('A')).full;
+    const lyo = find('ἔλυσεν'); const lyoD = lyo ? pm.check(lyo, { tense: 'A', voice: 'D', mood: 'I', person: '3', number: 'S' }).full : null;
     // every other cell is left alone: the nominative singular, the feminine, the nouns
     let wrongTwins = 0, twins = 0, total = 0;
-    for (const [, ids] of members) { const x = pm.buildItem(pm.mergeForms(F, ids)); if (!x) continue; total++; for (const v of x.valid) if (v.twin) { twins++; if (!/^(V-\d?[A-Z]{2}P-|A-)[GD][SP][MN]/.test(v.code)) wrongTwins++; } }
-    return { codes, neut: neut.full, masc: masc.full, fem: fem.full, twin: pm.twinCode('V-PAP-GPM'), twin2: pm.twinCode('A-DSN-C'), none: [pm.twinCode('V-PAP-NSM'), pm.twinCode('V-PAP-GPF'), pm.twinCode('N-GPM'), pm.twinCode('V-PAI-3S'), pm.twinCode('A-NSM')], wrongTwins, twins, total };
+    for (const [, ids] of members) { const x = pm.buildItem(pm.mergeForms(F, ids)); if (!x) continue; total++; for (const v of x.valid) if (v.twin) { twins++; if (!/^(V-\d?[A-Z]{2}P-|A-)[GD][SP][MN]/.test(v.code) && !/^V-\d?[PIFARL][DO]/.test(v.code)) wrongTwins++; } }
+    return { dc, depM, depD, depP, depA, lyoD, codes, neut: neut.full, masc: masc.full, fem: fem.full, twin: pm.twinCode('V-PAP-GPM'), twin2: pm.twinCode('A-DSN-C'), none: [pm.twinCode('V-PAP-NSM'), pm.twinCode('V-PAP-GPF'), pm.twinCode('N-GPM'), pm.twinCode('V-PAI-3S'), pm.twinCode('A-NSM')], wrongTwins, twins, total };
   });
   ok(r.codes.includes('V-PAP-GPM') && r.codes.includes('V-PAP-GPN'), 'πιστευόντων accepts masculine and neuter', r.codes.join(' '));
   ok(r.neut && r.masc && !r.fem, 'a neuter answer is fully right, masculine too, feminine is not');
   ok(r.twin === 'V-PAP-GPN' && r.twin2 === 'A-DSM-C', 'twins keep the rest of the code', r.twin + ' ' + r.twin2);
   ok(r.none.every((x) => x === null), 'no twin where the forms differ (nominative, feminine, nouns, finite verbs)', JSON.stringify(r.none));
-  ok(r.twins > 400 && r.wrongTwins === 0, 'twins are added across the data, only in those cells', r.twins + ' of ' + r.total + ' forms');
+  ok(r.twins > 400 && r.wrongTwins === 0, 'twins are added across the data, only in those cells and deponent voices', r.twins + ' of ' + r.total + ' forms');
+  ok(r.dc.includes('V-AMI-3S') && r.dc.includes('V-ADI-3S'), 'ἤρξατο lists middle and middle deponent', r.dc.join(' '));
+  ok(r.depM && r.depD && !r.depP && !r.depA, 'middle and middle deponent are right; passive and active are not');
+  ok(r.lyoD !== true, 'an ordinary verb gets no deponent reading', String(r.lyoD));
   ok(errs.length === 0, 'no page errors', errs.join('|'));
   await b.close(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);
 })();
