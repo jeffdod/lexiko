@@ -286,9 +286,42 @@ export const moreUnlocked = (topic) => {
  *  and the done card says so while it waits). A word already reviewed today and scheduled for later is not new work. */
 export function dueToday(c, now = clockNow()) {
   if (c.state === 'new') return false;
-  if (moreUnlocked(c.id.startsWith('w:') ? 'words' : 'parse')) return c.due <= now;
+  const word = c.id.startsWith('w:');
+  if (forceMore) return c.due <= now;
+  if (moreUnlocked(word ? 'words' : 'parse')) {                                  // "Study more today" opened it. For words each press adds one round to the day's slate; a word already reviewed today and due again counts at once
+    if (!word || (c.last || 0) >= dayStart(now)) return c.due <= now;
+    const sl = daySlate(now); return c.due <= now && (!sl || sl.has(c.id));
+  }
   if (c.state === 'learning' || c.state === 'relearning') return c.due <= now;      // words just missed or found hard come back within minutes: part of today's work once their time comes
-  return c.due < dayEnd(now) && (c.last || 0) < dayStart(now);
+  if (!(c.due < dayEnd(now) && (c.last || 0) < dayStart(now))) return false;
+  if (!c.id.startsWith('w:')) return true;
+  const sl = daySlate(now); return !sl || sl.has(c.id);
+}
+/** The words' reviews that are today's work: one round's worth (the session size, at least 30), the most overdue first, fixed the first time the day asks.
+ *  Reviews past that wait for "Study more today" or for tomorrow, so finishing a round ends the day instead of starting the next round on its own.
+ *  Null for any other day than today (a look ahead counts everything) and before the app has loaded. */
+let slateMemo = null;
+/** "Study more today" for words: the next round of the most overdue reviews joins the day's slate (one round per press). */
+function extendSlate(d, now) {
+  daySlate(now); if (!d.sl) return;
+  const have = new Set(d.sl), cap = Math.max(setting('sessionSize') || 25, DAY_REVIEWS_MIN);
+  const more = [...K.cards.values()].filter((c) => c.id.startsWith('w:') && c.state !== 'new' && liveWord(c) && c.due <= now && !have.has(c.id) && (c.last || 0) < dayStart(now))
+    .sort((a, b) => a.due - b.due).slice(0, cap).map((c) => c.id);
+  d.sl = [...d.sl, ...more];
+}
+export const DAY_REVIEWS_MIN = 30;
+function daySlate(now) {
+  if (!K.ready || !K.cards.size) return null;
+  const day = todayKey(now); if (day !== todayKey()) return null;
+  const d = (K.daily[day] ||= {});
+  if (!d.sl) {
+    const cap = Math.max(setting('sessionSize') || 25, DAY_REVIEWS_MIN);
+    d.sl = [...K.cards.values()].filter((c) => c.id.startsWith('w:') && c.state !== 'new' && c.state !== 'learning' && c.state !== 'relearning' && liveWord(c) && c.due < dayEnd(now) && (c.last || 0) < dayStart(now))
+      .sort((a, b) => a.due - b.due).slice(0, cap).map((c) => c.id);
+    store.set('daily', K.daily);
+  }
+  if (!slateMemo || slateMemo.src !== d.sl || slateMemo.n !== d.sl.length) slateMemo = { src: d.sl, n: d.sl.length, set: new Set(d.sl) };
+  return slateMemo.set;
 }
 /** Run a count as if "more" were unlocked (to say how much extra is ready). */
 export const withMore = (fn) => { const was = forceMore; forceMore = true; try { return fn(); } finally { forceMore = was; } };
@@ -631,7 +664,7 @@ function applyUnlock(d, now, topic) {
     d.mp = true;
     if (!parsePace(now).paused) d.pc = Math.max(d.pc || 0, parseNewToday()) + moreStep(setting('parseNewPerDay'));
   } else {
-    d.mw = true;
+    d.mw = true; extendSlate(d, now);
     if (!wordsPace(now).paused) d.wc = Math.max(d.wc || 0, newToday()) + moreStep(setting('newPerDay'));
   }
 }
@@ -643,7 +676,7 @@ export async function unlockMore(topic = 'words') {
 }
 /** Run fn as if "Study more today" had been pressed, then put today's record back exactly as it was. The offer is counted this way, so it cannot disagree with the session the button starts. */
 export function previewUnlock(fn, topic = 'words') {
-  const now = clockNow(), d = (K.daily[todayKey(now)] ||= {}), keys = ['more', 'mw', 'mp', 'wc', 'wcm', 'pc', 'pcm'], keep = Object.fromEntries(keys.map((k) => [k, d[k]]));
+  const now = clockNow(), d = (K.daily[todayKey(now)] ||= {}), keys = ['more', 'mw', 'mp', 'wc', 'wcm', 'pc', 'pcm', 'sl'], keep = Object.fromEntries(keys.map((k) => [k, d[k]]));
   try { applyUnlock(d, now, topic); return fn(); }
   finally { for (const k of keys) { if (keep[k] === undefined) delete d[k]; else d[k] = keep[k]; } }
 }

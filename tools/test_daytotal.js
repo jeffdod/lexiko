@@ -1,4 +1,4 @@
-// "N of M due done today": the day's total stays put while the done count rises: node tools/test_daytotal.js (server on :8123)
+// The day's vocabulary total stays put while the done count rises (a day is one round; the backlog waits, so no "N of M due" line): node tools/test_daytotal.js (server on :8123)
 const { chromium } = require('playwright');
 const URL = 'http://localhost:8123/lexiko/';
 let fails = 0; const ok = (c, m, x = '') => { console.log((c ? '  ok  ' : '  FAIL ') + m + (x ? ' ' + x : '')); if (!c) fails++; };
@@ -17,11 +17,11 @@ let fails = 0; const ok = (c, m, x = '') => { console.log((c ? '  ok  ' : '  FAI
   const prog = () => p.evaluate(async () => (await import('./js/know.js')).wordsDayProgress());
   const line = async () => { await p.goto(URL + '#/home'); await p.goto(URL + '#/learn/words'); await p.waitForTimeout(500); return p.evaluate(() => (document.querySelector('.startmore') || {}).textContent || ''); };
   let T = 0;
-  const p0 = await prog(); ok((T = p0.total) > 30 && p0.done === 0, 'start: more than one round due, none done', JSON.stringify(p0));
-  ok(await line() === '0 of ' + T + ' due done today', 'the line says so when more is due than one round holds', await line());
+  const p0 = await prog(); ok((T = p0.total) === 30 && p0.done === 0, 'start: 100 overdue, but today is one round of 30, none done', JSON.stringify(p0));
+  ok(await line() === '', 'no "N of M due" line: nothing is due beyond the round', await line());
   await p.evaluate(async () => { const k = await import('./js/know.js'); for (const n of window.__ns.slice(0, 30)) await k.rate(n, 3, 'review'); });
   const p1 = await prog(); ok(p1.total === T && p1.done === 30, 'after a round of 30 the total is unchanged and 30 are done', JSON.stringify(p1));
-  ok(await line() === '30 of ' + T + ' due done today', 'the line follows', await line());
+  ok(await line() === '', 'and none while the round is worked through', await line());
   await p.evaluate(async () => { const k = await import('./js/know.js'); await k.undoRate(); });
   const p2 = await prog(); ok(p2.total === T && p2.done === 29, 'undo takes one back', JSON.stringify(p2));
   await p.evaluate(async () => { const k = await import('./js/know.js'); await k.rate(window.__ns[30], 1, 'review'); });
