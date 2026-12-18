@@ -3,7 +3,7 @@
 import { clockNow } from './clock.js';
 import { D, scopeVerses, scopeLabel, tokenPunct, tokenFlag, chapterVerses } from './data.js';
 import { K, status, setting, setSetting, parseId, parseCardsDue, setParseDueCounter, setParseFreshCounter, parseCardsOverdue, parseNewToday, rateParse, undoRateParse, setParseProgress, forgetParseUndo, reviewCards, recentWords, parsePace, startedVerbs, getParseStats, saveParseStats, troubleCards } from './know.js';
-import { buildItem, groupForms, mergeForms, check, gradeOf, slotOrder, slotOK, sameSpelledMP, OPTIONS, SLOT_TITLE, labelOf, describe } from './parse-model.js';
+import { buildItem, groupForms, mergeForms, check, gradeOf, slotOrder, slotOK, softNote, sameSpelledMP, OPTIONS, SLOT_TITLE, labelOf, describe } from './parse-model.js';
 import { todayKey, redirect, h, clear, readInContext, shuffle, pct, icon, fmtInterval, soonText, toast, practiceBanner, fold, startButton, fmt, missedBlock, backLinks, backHead, areaCard } from './util.js';
 import { ROWS, say, plan as chartPlan } from './chartdrill.js';
 import { verbsInProgress } from './verbs.js';
@@ -530,7 +530,7 @@ function runSession(view, queue, { title, scope, restart, practice = false, back
       h('div.parsed', describe(best), ' ', h('span.chip', best.code)),
       others.length ? h('div.small.muted', 'Also valid: ' + others.map((o) => describe(o) + ' (' + o.code + ')').join(' · ')) : null,
       h('div.pslots', chips),
-      mpNote ? h('div.small.muted', mpNote) : soft.length ? h('div.small.muted', 'Accepted: the Robinson–Pierpont code marks this as ' + labelOf('voice', best.slots.voice).toLowerCase() + ' — a middle/passive form that may be read either way.') : null,
+      mpNote ? h('div.small.muted', mpNote) : softNote(soft, best) ? h('div.small.muted', softNote(soft, best)) : null,
       ...help,
       whyWrong(it, res),
       held ? h('div.small', 'Missed again. That’s enough for now, so you’ll see this form again later.') : null,
