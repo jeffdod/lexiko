@@ -210,3 +210,12 @@ export function describe(cand) {
   if (sl.person != null && (d.pos === 'F' || cand.code.startsWith('P-1') || cand.code.startsWith('P-2'))) return L('person') + ' person ' + cng + tail;
   return cng + tail;
 }
+
+/** The line under an answer that was accepted although it differs from the code the text marks: `soft` is the list of [slot, result] pairs
+ *  from check() whose answer was accepted but not identical. Only voice and case can be accepted this way. */
+export function softNote(soft, best) {
+  const slots = soft.map(([k]) => k);
+  if (slots.includes('voice')) return 'Accepted: the Robinson–Pierpont code marks this as ' + labelOf('voice', best.slots.voice).toLowerCase() + ' — a middle/passive form that may be read either way.';
+  if (slots.includes('case')) return 'Accepted: in the plural, the vocative is spelled the same as the nominative.';
+  return null;
+}
