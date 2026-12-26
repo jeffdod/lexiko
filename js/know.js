@@ -188,6 +188,7 @@ export async function rate(n, grade, kind = 'review', ms = 0) {
   lastRate = { acc: K.wordsAcc.slice(), id: 'w:' + n, before: K.cards.has('w:' + n) ? { ...K.cards.get('w:' + n) } : null, grade, wasNew: prev.state === 'new', day: todayKey(), dueAdded: liveWord(prev) && noteDueDone('dw', 'w:' + n, prev) };
   const next = F.review(prev, grade, now, K.settings.retention);
   next.src = prev.src === 'probe' && grade < 3 ? 'review' : (prev.src || kind); if (prev.state === 'new') next.born = now;
+  next.solid = grade >= 3 && (prev.state !== 'new') && (prev.solid === true || !prev.born || todayKey(prev.born) !== todayKey(now));   // answered correctly on a later day than it was introduced
   await saveCard(next);
   bumpDaily('r'); if (prev.state === 'new') bumpDaily('n'); if (grade >= 3) bumpDaily('c');
   await store.set('daily', K.daily);
@@ -652,7 +653,7 @@ const meanOf = (a) => (a.length >= 15 ? a.reduce((x, y) => x + y, 0) / a.length 
 function itemPace(topic, now = clockNow()) {
   const r = paceNow(topic, now), words = topic === 'words', f = words ? 'wc' : 'pc', d = (K.daily[todayKey(now)] ||= {});
   const max = Math.max(0, setting(words ? 'newPerDay' : 'parseNewPerDay'));
-  if (r.paused) return r;                                                    // pausing always takes effect at once
+  if (r.paused || r.unsolid) return r;                                       // pausing always takes effect at once; so does waiting on unproven new words (not fixed for the day: it lifts as soon as they are answered)
   if (d[f] == null || d[f + 'm'] !== max) { d[f] = r.n; d[f + 'm'] = max; store.set('daily', K.daily); }
   return { ...r, n: d[f], left: Math.max(0, d[f] - (words ? newToday() : parseNewToday())) };
 }
@@ -665,7 +666,7 @@ function applyUnlock(d, now, topic) {
     if (!parsePace(now).paused) d.pc = Math.max(d.pc || 0, parseNewToday()) + moreStep(setting('parseNewPerDay'));
   } else {
     d.mw = true; extendSlate(d, now);
-    if (!wordsPace(now).paused) d.wc = Math.max(d.wc || 0, newToday()) + moreStep(setting('newPerDay'));
+    if (!wordsPace(now).paused && !wordsPace(now).unsolid) d.wc = Math.max(d.wc || 0, newToday()) + moreStep(setting('newPerDay'));
   }
 }
 /** Press "Study more today" for a topic ('words' or 'parse'). */
@@ -680,12 +681,28 @@ export function previewUnlock(fn, topic = 'words') {
   try { applyUnlock(d, now, topic); return fn(); }
   finally { for (const k of keys) { if (keep[k] === undefined) delete d[k]; else d[k] = keep[k]; } }
 }
+/** New words that have not yet shown they stick: introduced in the last week before today (not a word the learner already knew) and not yet answered correctly on a later day. */
+export const UNSOLID_DAYS = 7;
+export function unsolidNew(now = clockNow()) {
+  let n = 0;
+  for (const c of K.cards.values()) {
+    if (!c.id.startsWith('w:') || c.state === 'new' || c.src === 'probe' || c.aside > now) continue;
+    const t = c.born || (c.reps <= 3 ? c.last : 0); if (!t || now - t > UNSOLID_DAYS * 864e5 || todayKey(t) === todayKey(now)) continue;     // words from today are not counted: they cannot have been answered on a later day yet
+    const solid = c.solid != null ? c.solid : (c.state === 'review' && (c.stability || 0) >= 4);   // cards from before the flag: judged by strength
+    if (!solid) n++;
+  }
+  return n;
+}
 function paceNow(topic, now = clockNow()) {
   const words = topic === 'words', noun = words ? 'words' : 'forms', pre = topic;
   const max = Math.max(0, setting(words ? 'newPerDay' : 'parseNewPerDay')), today = words ? newToday() : parseNewToday(), due = words ? dueCards(now).length : parseDueCount(now);
   const out = (n, why, extra = {}) => ({ n, left: Math.max(0, n - today), due, why, auto: setting(pre + 'Pace') !== 'fixed', ...extra });
   if (setting(pre + 'Pause')) return out(0, 'New ' + noun + ' are paused.', { paused: true });
   if (setting(pre + 'Pace') === 'fixed') return out(max, '');
+  if (words && max > 0) {                                                  // new words wait until the newest ones have shown they stick (a day's worth of them unproven is already enough)
+    const u = unsolidNew(now);
+    if (u >= max) return out(0, (u === 1 ? 'Your newest word isn’t solid yet, so new words wait until you answer it correctly on another day.' : u + ' of your newest words aren’t solid yet, so new words wait until you answer them correctly on another day.'), { slow: true, unsolid: u });
+  }
   const lateW = overdueWords(now), lateP = parseOverdueCount(now), total = lateW + lateP;        // only reviews carried over from earlier days count: today's reviews are normal work, not a backlog
   if (total > OVERLOAD) return out(0, 'You have ' + total + ' reviews overdue from earlier days across vocabulary and parsing, so new ' + noun + ' wait until you catch up.', { slow: true, overload: true });
   const cap = Math.max(10, setting('sessionSize') || 25), acc = meanOf(words ? K.wordsAcc : K.parseAcc), field = words ? 'n' : 'pn';
